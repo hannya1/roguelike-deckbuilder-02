@@ -1,4 +1,8 @@
-// Card definitions and resolved upgrade descriptions.
+// The letter catalogue: every card the courier can carry.
+// A card definition is plain data; combat.js interprets the fields.
+// Text uses {field} placeholders that info() fills with real numbers,
+// so an upgraded card always prints its upgraded values.
+
 export const CARDS = {
   letter: {
     name: 'Registered Letter',
@@ -7,7 +11,7 @@ export const CARDS = {
     damage: 8,
     up: 3,
     text: 'Deal {damage} damage.',
-    art: 'letter'
+    art: 'letter',
   },
   slam: {
     name: 'Parcel Slam',
@@ -16,7 +20,7 @@ export const CARDS = {
     damage: 16,
     up: 5,
     text: 'Deal {damage} damage.',
-    art: 'parcel'
+    art: 'parcel',
   },
   double: {
     name: 'Double Delivery',
@@ -26,7 +30,7 @@ export const CARDS = {
     hits: 2,
     up: 2,
     text: 'Deal {damage} damage twice.',
-    art: 'letter'
+    art: 'letter',
   },
   splash: {
     name: 'Ink Splash',
@@ -36,7 +40,7 @@ export const CARDS = {
     soaked: 3,
     up: 3,
     text: 'Deal {damage} damage. Apply 3 Soaked.',
-    art: 'ink'
+    art: 'ink',
   },
   dead: {
     name: 'Dead Letter',
@@ -46,7 +50,7 @@ export const CARDS = {
     up: 4,
     text: 'Deal {damage} damage. +12 if target is Soaked.',
     art: 'dead',
-    rare: true
+    rare: true,
   },
   stamp: {
     name: 'Brass Stamp',
@@ -55,7 +59,7 @@ export const CARDS = {
     damage: 5,
     up: 3,
     text: 'Deal {damage} damage.',
-    art: 'stamp'
+    art: 'stamp',
   },
   wax: {
     name: 'Sealed with Wax',
@@ -64,7 +68,7 @@ export const CARDS = {
     block: 9,
     up: 3,
     text: 'Gain {block} Block.',
-    art: 'seal'
+    art: 'seal',
   },
   due: {
     name: 'Postage Due',
@@ -74,7 +78,7 @@ export const CARDS = {
     soaked: 5,
     up: 3,
     text: 'Apply {soaked} Soaked.',
-    art: 'ink'
+    art: 'ink',
   },
   express: {
     name: 'Express Delivery',
@@ -83,7 +87,7 @@ export const CARDS = {
     draw: 2,
     up: 1,
     text: 'Draw {draw} cards.',
-    art: 'letter'
+    art: 'letter',
   },
   coat: {
     name: 'Waterproof Coat',
@@ -92,7 +96,7 @@ export const CARDS = {
     block: 16,
     up: 6,
     text: 'Gain {block} Block.',
-    art: 'coat'
+    art: 'coat',
   },
   return: {
     name: 'Return to Sender',
@@ -102,7 +106,7 @@ export const CARDS = {
     clean: true,
     up: 3,
     text: 'Clear Weak & Waterlogged. Gain {block} Block.',
-    art: 'letter'
+    art: 'letter',
   },
   sort: {
     name: 'Sorting Frenzy',
@@ -112,7 +116,7 @@ export const CARDS = {
     nextWax: 1,
     up: 1,
     text: 'Draw {draw}. Gain 1 extra Wax next turn.',
-    art: 'parcel'
+    art: 'parcel',
   },
   glow: {
     name: 'Lantern Glow',
@@ -122,7 +126,7 @@ export const CARDS = {
     tide: 2,
     up: 3,
     text: 'Gain {block} Block and 2 Tide.',
-    art: 'lantern'
+    art: 'lantern',
   },
   chart: {
     name: 'Tide Chart',
@@ -132,7 +136,7 @@ export const CARDS = {
     up: 1,
     text: 'Gain 1 Tide at each turn start.',
     art: 'chart',
-    rare: true
+    rare: true,
   },
   well: {
     name: 'Ink Well',
@@ -142,7 +146,7 @@ export const CARDS = {
     up: 1,
     text: 'Double all Soaked you apply.',
     art: 'ink',
-    rare: true
+    rare: true,
   },
   first: {
     name: 'First-Class Stamp',
@@ -152,50 +156,40 @@ export const CARDS = {
     up: 1,
     text: 'First card each turn costs 0.',
     art: 'stamp',
-    rare: true
-  }
+    rare: true,
+  },
 };
+
 let serial = 0;
 
 export function card(id, plus = false) {
-  return {
-    id, plus, uid: ++serial
-  };
+  serial += 1;
+  return { id, plus, uid: serial };
 }
 
-export function info(
-  c
-) {
-  const d = {
-    ...CARDS[c.id]
-  };
-  d.name += c.plus ? ' +' : '';
-  if (c.plus) {
-    if (d.type === 'Power')
-      d.cost = 0;
-    else if (d.damage)
-        d.damage += d.up;
-      else if (d.block)
-          d.block += d.up;
-        else if (d.soaked)
-            d.soaked += d.up;
-          else if (d.draw)
-              d.draw += d.up;
+// Resolve a card instance into its printed form: upgraded numbers,
+// a + suffix on the name, and placeholder-free rules text.
+export function info(instance) {
+  const def = { ...CARDS[instance.id] };
+  if (instance.plus) {
+    def.name += ' +';
+    if (def.type === 'Power') def.cost = 0;
+    else if (def.damage) def.damage += def.up;
+    else if (def.block) def.block += def.up;
+    else if (def.soaked) def.soaked += def.up;
+    else if (def.draw) def.draw += def.up;
   }
-  d.text = d.text.replace(/{(\w+)}/g, (_, k) => d[k]);
-  return d;
+  def.text = def.text.replace(/\{(\w+)\}/g, (match, key) => def[key]);
+  return def;
 }
 
 export function starter() {
-  return [
-    ...Array.from({
-      length: 4
-    }, () => card('letter')),
-    ...Array.from({
-      length: 4
-    }, () => card('wax')),
-    card('splash'),
-    card('due')
-  ];
+  const deck = [];
+  for (let i = 0; i < 4; i++) deck.push(card('letter'));
+  for (let i = 0; i < 4; i++) deck.push(card('wax'));
+  deck.push(card('splash'));
+  deck.push(card('due'));
+  return deck;
 }
+
 export const rewardIds = Object.keys(CARDS);

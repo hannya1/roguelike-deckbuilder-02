@@ -1,86 +1,79 @@
-// Shared pointer and keyboard routes for players and automated drivers.
+// Pointer and keyboard routes. Render registers clickable rectangles
+// in s.ui every frame; input simply finds the topmost one under the
+// pointer. The same click/key functions are exposed for automated
+// playtests, so a bot drives exactly what a player drives.
 
-export function bindInput(
-  canvas,
-  s,
-  redraw
-) {
-  const point =
-    e => {
-      const r = canvas.getBoundingClientRect();
-      return {
-        x: (e.clientX - r.left) * 1280 / r.width, y: (e.clientY - r.top) * 480 / r.height
-      };
+export function bindInput(canvas, s, redraw) {
+  function toGamePoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) * 1280) / rect.width,
+      y: ((event.clientY - rect.top) * 480) / rect.height,
     };
-  function clickAt(
-    x,
-    y
-  ) {
+  }
+
+  function clickAt(x, y) {
     redraw();
-    const hit = [...s.ui].reverse().find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    const hit = [...s.ui]
+      .reverse()
+      .find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
     if (hit) {
       hit.action();
       redraw();
     }
-    return !!hit;
+    return Boolean(hit);
   }
-  canvas.addEventListener(
-    'pointermove',
-    e => {
-      s.hover = point(e);
-      canvas.style.cursor
-        = s.ui.some(
-          r => s.hover.x >= r.x && s.hover.x < r.x + r.w && s.hover.y >= r.y && s.hover.y < r.y + r.h
-        )
-          ? 'pointer'
-          : 'default';
+
+  canvas.addEventListener('pointermove', (event) => {
+    s.hover = toGamePoint(event);
+    const over = s.ui.some(
+      (r) =>
+        s.hover.x >= r.x &&
+        s.hover.x < r.x + r.w &&
+        s.hover.y >= r.y &&
+        s.hover.y < r.y + r.h,
+    );
+    canvas.style.cursor = over ? 'pointer' : 'default';
+  });
+
+  canvas.addEventListener('pointerleave', () => {
+    s.hover = null;
+  });
+
+  canvas.addEventListener('pointerdown', (event) => {
+    const point = toGamePoint(event);
+    canvas.focus();
+    clickAt(point.x, point.y);
+  });
+
+  function handleKeyEvent(event) {
+    if (event.repeat) return;
+    const key = String(event.key).toLowerCase();
+    if ([' ', 'enter', 'arrowleft', 'arrowright'].includes(key)) {
+      event.preventDefault();
     }
-  );
-  canvas.addEventListener('pointerleave', () => s.hover = null);
-  canvas.addEventListener(
-    'pointerdown',
-    e => {
-      const p = point(e);
-      canvas.focus();
-      clickAt(p.x, p.y);
-    }
-  );
-  function handleKeyEvent(
-    e
-  ) {
-    if (e.repeat)
-      return;
-    const k = e.key.toLowerCase();
-    if ([' ', 'enter', 'arrowleft', 'arrowright'].includes(k))
-      e.preventDefault();
-    if (k === 'escape') {
+    if (key === 'escape') {
       s.overlay = null;
-      if (s.mapView)
-        s.mapView = false;
+      s.mapView = false;
       s.selected = null;
+    } else if (key === 'd') {
+      s.actions.toggleDeck();
+    } else if (key === 'm') {
+      s.actions.toggleMap();
+    } else if (!s.overlay && !s.mapView) {
+      if (key === ' ' || key === 'enter') {
+        s.actions.endTurn();
+      } else if (/^[1-9]$/.test(key)) {
+        s.actions.card(Number(key) - 1);
+      }
     }
-    else if (k === 'd')
-        s.actions.toggleDeck();
-      else if (k === 'm')
-          s.actions.toggleMap();
-        else if (!s.overlay && !s.mapView) {
-            if (k === ' ' || k === 'enter')
-              s.actions.endTurn();
-            else if (/^[1-9]$/.test(k))
-                s.actions.card(Number(k) - 1);
-          }
     redraw();
   }
-  function handleKey(
-    k
-  ) {
-    handleKeyEvent({
-      key: k, repeat: false, preventDefault() {
-      }
-    });
+
+  function handleKey(key) {
+    handleKeyEvent({ key, repeat: false, preventDefault() {} });
   }
+
   window.addEventListener('keydown', handleKeyEvent);
-  return {
-    click: clickAt, key: handleKey
-  };
+  return { click: clickAt, key: handleKey };
 }
